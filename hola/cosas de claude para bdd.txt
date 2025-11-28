@@ -1,0 +1,1385 @@
+(pregunta 1 a claude) por favor, evalua mi codigo, sobre todo el app.py y el sql que te di, y dime que atributos puedo añadir a la entidad usuario, incluso dime si hace falta otra tabla, porfa y gracias
+
+(pregunta 2 a claude) excelente muy bien, pero como este es un proyecto de la universidad, que luego vamos a analizar los datos de los usuarios como total de compras, total gastado, total de recargas, dinero recargado, saldo actual, productos en el carrito, precio de los productos en el carrito, en general, los productos que puso en el carrito, los que compro, lo que gasto, lo que recargo etc
+
+(pregunta 3 a claude) porfa la tabla historial de navegacion quitarla, ya que quiza usa muchos recursos, al igual que quitar  la parte de duracion en segundos de la sesion, basicamente para optimizar ya que la pagina la estoy deployando en mi laptop
+
+(pregunta 4 a claude) porfa tambien eliminar la tabla categorias, y en la parte de transacciones de la wallet, es importante decir que no hay reembolso, los usuarios agregan al carrito, y se ve si tienen saldo o no, si no tienen saldo, se van a recargar, luego de recargar lo suficiente, van al pedido otra vez y pagan
+
+(respuesta a pregunta 4)
+
+ Estructura de Base de Datos FINAL (Optimizada)
+Tabla: users (Con métricas calculadas)
+
+***
+
+class Usuario(db.Model):
+    __tablename__ = 'users'
+    ID_Users = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(100), nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password = db.Column(db.String(200), nullable=False)
+    fecha_registro = db.Column(db.DateTime, default=datetime.utcnow)
+    es_admin = db.Column(db.Boolean, default=False)
+
+    # === MÉTRICAS DE COMPRAS ===
+    total_compras = db.Column(db.Integer, default=0)
+    total_gastado = db.Column(db.Float, default=0.0)
+    ticket_promedio = db.Column(db.Float, default=0.0)
+    ultimo_pedido_fecha = db.Column(db.DateTime)
+    dias_desde_ultima_compra = db.Column(db.Integer)
+
+    # === MÉTRICAS DE WALLET ===
+    total_recargas = db.Column(db.Integer, default=0)
+    dinero_recargado_total = db.Column(db.Float, default=0.0)
+    recarga_promedio = db.Column(db.Float, default=0.0)
+    ultima_recarga_fecha = db.Column(db.DateTime)
+
+    # === MÉTRICAS DE CARRITO ===
+    productos_carrito_actual = db.Column(db.Integer, default=0)
+    valor_carrito_actual = db.Column(db.Float, default=0.0)
+    productos_agregados_carrito_total = db.Column(db.Integer, default=0)
+    carritos_abandonados = db.Column(db.Integer, default=0)
+
+    # === MÉTRICAS DE CONVERSIÓN ===
+    tasa_conversion = db.Column(db.Float, default=0.0)
+
+    # === SEGMENTACIÓN ===
+    segmento_cliente = db.Column(db.String(50), default='nuevo')
+    ultima_actividad = db.Column(db.DateTime, default=datetime.utcnow)
+
+    # Relaciones
+    wallet = db.relationship('Wallet', backref='usuario', uselist=False)
+    pedidos = db.relationship('Pedido', backref='usuario', lazy=True)
+    carritos = db.relationship('Carrito', backref='usuario', lazy=True)
+
+
+    ***
+
+
+    Tabla: historial_carrito
+
+
+    ***
+    class HistorialCarrito(db.Model):
+    __tablename__ = 'historial_carrito'
+    ID_Historial = db.Column(db.Integer, primary_key=True)
+    ID_Users = db.Column(db.Integer, db.ForeignKey('users.ID_Users'), nullable=False, index=True)
+    ID_Producto = db.Column(db.Integer, db.ForeignKey('producto.ID_Producto'), nullable=False, index=True)
+
+    accion = db.Column(db.String(20), nullable=False, index=True)  # 'agregar', 'quitar', 'comprar', 'abandonar'
+    cantidad = db.Column(db.Integer, nullable=False)
+    precio_momento = db.Column(db.Float, nullable=False)
+    valor_total = db.Column(db.Float, nullable=False)
+
+    fecha = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+    ID_Pedido = db.Column(db.Integer, db.ForeignKey('pedido.ID_Pedido'))
+
+    usuario = db.relationship('Usuario')
+    producto = db.relationship('Producto', backref='historial_carrito')
+    pedido = db.relationship('Pedido', backref='items_originales')
+
+    __table_args__ = (
+        db.Index('idx_usuario_fecha', 'ID_Users', 'fecha'),
+    )
+    ***
+
+
+    Tabla: transacciones_wallet (Simplificada)
+
+    ***
+    class TransaccionWallet(db.Model):
+    __tablename__ = 'transacciones_wallet'
+    ID_Transaccion = db.Column(db.Integer, primary_key=True)
+    ID_Wallet = db.Column(db.Integer, db.ForeignKey('wallet.ID_Wallet'), nullable=False, index=True)
+    ID_Users = db.Column(db.Integer, db.ForeignKey('users.ID_Users'), nullable=False, index=True)
+
+    tipo = db.Column(db.String(20), nullable=False, index=True)  # Solo: 'recarga', 'compra', 'admin'
+    monto = db.Column(db.Float, nullable=False)
+    saldo_anterior = db.Column(db.Float, nullable=False)
+    saldo_nuevo = db.Column(db.Float, nullable=False)
+
+    descripcion = db.Column(db.String(200))
+    ID_Pedido = db.Column(db.Integer, db.ForeignKey('pedido.ID_Pedido'))
+    fecha = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    wallet = db.relationship('Wallet', backref='transacciones')
+    usuario = db.relationship('Usuario')
+    pedido = db.relationship('Pedido')
+    ***
+
+
+    Código app.py COMPLETO Y OPTIMIZADO
+1. Función de Actualización de Métricas (Optimizada)
+
+***
+def actualizar_metricas_usuario(usuario_id):
+    """
+    Actualiza TODAS las métricas del usuario de forma eficiente.
+    Se ejecuta después de: compra, recarga, agregar/quitar carrito.
+    """
+    try:
+        usuario = Usuario.query.get(usuario_id)
+        if not usuario:
+            return
+
+        # === MÉTRICAS DE COMPRAS (1 query) ===
+        estadisticas_pedidos = db.session.query(
+            db.func.count(Pedido.ID_Pedido).label('total_pedidos'),
+            db.func.sum(Pedido.total).label('total_gastado'),
+            db.func.max(Pedido.fecha).label('ultimo_pedido')
+        ).filter(Pedido.ID_Users == usuario_id).first()
+
+        usuario.total_compras = estadisticas_pedidos.total_pedidos or 0
+        usuario.total_gastado = float(estadisticas_pedidos.total_gastado or 0.0)
+        usuario.ticket_promedio = (usuario.total_gastado / usuario.total_compras) if usuario.total_compras > 0 else 0.0
+        usuario.ultimo_pedido_fecha = estadisticas_pedidos.ultimo_pedido
+
+        if usuario.ultimo_pedido_fecha:
+            usuario.dias_desde_ultima_compra = (datetime.utcnow() - usuario.ultimo_pedido_fecha).days
+
+        # === MÉTRICAS DE WALLET (1 query) ===
+        estadisticas_recargas = db.session.query(
+            db.func.count(TransaccionWallet.ID_Transaccion).label('total_recargas'),
+            db.func.sum(TransaccionWallet.monto).label('dinero_recargado'),
+            db.func.max(TransaccionWallet.fecha).label('ultima_recarga')
+        ).filter(
+            TransaccionWallet.ID_Users == usuario_id,
+            TransaccionWallet.tipo == 'recarga'
+        ).first()
+
+        usuario.total_recargas = estadisticas_recargas.total_recargas or 0
+        usuario.dinero_recargado_total = float(estadisticas_recargas.dinero_recargado or 0.0)
+        usuario.recarga_promedio = (usuario.dinero_recargado_total / usuario.total_recargas) if usuario.total_recargas > 0 else 0.0
+        usuario.ultima_recarga_fecha = estadisticas_recargas.ultima_recarga
+
+        # === MÉTRICAS DE CARRITO ACTUAL (1 query con join) ===
+        estadisticas_carrito = db.session.query(
+            db.func.sum(Carrito.cantidad).label('total_items'),
+            db.func.sum(Carrito.cantidad * Producto.precio).label('valor_total')
+        ).join(Producto).filter(Carrito.ID_Users == usuario_id).first()
+
+        usuario.productos_carrito_actual = int(estadisticas_carrito.total_items or 0)
+        usuario.valor_carrito_actual = float(estadisticas_carrito.valor_total or 0.0)
+
+        # === MÉTRICAS HISTÓRICAS DE CARRITO (2 queries simples) ===
+        total_agregados = db.session.query(
+            db.func.sum(HistorialCarrito.cantidad)
+        ).filter(
+            HistorialCarrito.ID_Users == usuario_id,
+            HistorialCarrito.accion == 'agregar'
+        ).scalar() or 0
+        usuario.productos_agregados_carrito_total = int(total_agregados)
+
+        total_abandonos = db.session.query(
+            db.func.count(db.distinct(db.func.date(HistorialCarrito.fecha)))
+        ).filter(
+            HistorialCarrito.ID_Users == usuario_id,
+            HistorialCarrito.accion == 'abandonar'
+        ).scalar() or 0
+        usuario.carritos_abandonados = int(total_abandonos)
+
+        # === TASA DE CONVERSIÓN ===
+        if usuario.productos_agregados_carrito_total > 0:
+            total_comprados = db.session.query(
+                db.func.sum(DetallePedido.cantidad)
+            ).join(Pedido).filter(Pedido.ID_Users == usuario_id).scalar() or 0
+
+            usuario.tasa_conversion = (total_comprados / usuario.productos_agregados_carrito_total) * 100
+        else:
+            usuario.tasa_conversion = 0.0
+
+        # === SEGMENTACIÓN AUTOMÁTICA ===
+        if usuario.total_compras == 0:
+            usuario.segmento_cliente = 'nuevo'
+        elif usuario.total_compras >= 10 or usuario.total_gastado >= 5000:
+            usuario.segmento_cliente = 'vip'
+        elif usuario.dias_desde_ultima_compra and usuario.dias_desde_ultima_compra > 60:
+            usuario.segmento_cliente = 'inactivo'
+        else:
+            usuario.segmento_cliente = 'activo'
+
+        usuario.ultima_actividad = datetime.utcnow()
+        db.session.commit()
+
+    except Exception as e:
+        db.session.rollback()
+        app.logger.error(f'Error actualizando métricas usuario {usuario_id}: {str(e)}')
+***
+
+2. Agregar al Carrito
+
+***
+@app.route('/add_to_cart/<int:producto_id>')
+@login_required
+def add_to_cart(producto_id):
+    try:
+        usuario_id = session['user_id']
+        producto = Producto.query.get_or_404(producto_id)
+
+        if not producto.disponible or producto.stock <= 0:
+            flash(f'{producto.nombre} no está disponible actualmente', 'warning')
+            return redirect(url_for('home'))
+
+        item = Carrito.query.filter_by(ID_Users=usuario_id, ID_Producto=producto_id).first()
+        cantidad_agregada = 1
+
+        if item:
+            if producto.stock >= item.cantidad + 1:
+                item.cantidad += 1
+            else:
+                flash('No hay más stock disponible para este producto', 'warning')
+                return redirect(url_for('home'))
+        else:
+            nuevo = Carrito(ID_Users=usuario_id, ID_Producto=producto_id, cantidad=1)
+            db.session.add(nuevo)
+
+        # === REGISTRAR EN HISTORIAL ===
+        historial = HistorialCarrito(
+            ID_Users=usuario_id,
+            ID_Producto=producto_id,
+            accion='agregar',
+            cantidad=cantidad_agregada,
+            precio_momento=producto.precio,
+            valor_total=producto.precio * cantidad_agregada
+        )
+        db.session.add(historial)
+        db.session.commit()
+
+        # Actualizar métricas
+        actualizar_metricas_usuario(usuario_id)
+
+        flash(f'✓ {producto.nombre} agregado al carrito', 'success')
+        return redirect(url_for('home'))
+
+    except Exception as e:
+        db.session.rollback()
+        flash('Error al agregar el producto al carrito', 'danger')
+        app.logger.error(f'Error al agregar al carrito: {str(e)}')
+        return redirect(url_for('home'))
+***
+
+
+3. Actualizar Cantidad en Carrito
+
+***
+@app.route('/update_cart_quantity/<int:cart_id>', methods=['POST'])
+@login_required
+def update_cart_quantity(cart_id):
+    try:
+        usuario_id = session['user_id']
+        nueva_cantidad = int(request.form.get('cantidad', 1))
+
+        item = Carrito.query.filter_by(ID_Carrito=cart_id, ID_Users=usuario_id).first_or_404()
+        producto = Producto.query.get(item.ID_Producto)
+
+        if nueva_cantidad <= 0:
+            # Registrar que quitó el producto
+            historial = HistorialCarrito(
+                ID_Users=usuario_id,
+                ID_Producto=item.ID_Producto,
+                accion='quitar',
+                cantidad=item.cantidad,
+                precio_momento=producto.precio,
+                valor_total=producto.precio * item.cantidad
+            )
+            db.session.add(historial)
+            db.session.delete(item)
+            flash('Producto eliminado del carrito', 'info')
+
+        elif nueva_cantidad > producto.stock:
+            flash(f'Solo hay {producto.stock} unidades disponibles', 'warning')
+
+        else:
+            # Calcular diferencia
+            diferencia = nueva_cantidad - item.cantidad
+
+            if diferencia > 0:
+                # Agregó más
+                historial = HistorialCarrito(
+                    ID_Users=usuario_id,
+                    ID_Producto=item.ID_Producto,
+                    accion='agregar',
+                    cantidad=diferencia,
+                    precio_momento=producto.precio,
+                    valor_total=producto.precio * diferencia
+                )
+            else:
+                # Quitó algunos
+                historial = HistorialCarrito(
+                    ID_Users=usuario_id,
+                    ID_Producto=item.ID_Producto,
+                    accion='quitar',
+                    cantidad=abs(diferencia),
+                    precio_momento=producto.precio,
+                    valor_total=producto.precio * abs(diferencia)
+                )
+
+            db.session.add(historial)
+            item.cantidad = nueva_cantidad
+            flash('Cantidad actualizada', 'success')
+
+        db.session.commit()
+        actualizar_metricas_usuario(usuario_id)
+
+    except Exception as e:
+        db.session.rollback()
+        flash('Error al actualizar cantidad', 'danger')
+        app.logger.error(f'Error al actualizar cantidad: {str(e)}')
+
+    return redirect(url_for('cart'))
+***
+
+4. Quitar del Carrito
+
+***
+@app.route('/remove_from_cart/<int:cart_id>')
+@login_required
+def remove_from_cart(cart_id):
+    try:
+        usuario_id = session['user_id']
+        item = Carrito.query.filter_by(ID_Carrito=cart_id, ID_Users=usuario_id).first_or_404()
+        producto = Producto.query.get(item.ID_Producto)
+
+        # === REGISTRAR EN HISTORIAL ===
+        historial = HistorialCarrito(
+            ID_Users=usuario_id,
+            ID_Producto=item.ID_Producto,
+            accion='quitar',
+            cantidad=item.cantidad,
+            precio_momento=producto.precio if producto else 0,
+            valor_total=(producto.precio * item.cantidad) if producto else 0
+        )
+        db.session.add(historial)
+
+        db.session.delete(item)
+        db.session.commit()
+
+        actualizar_metricas_usuario(usuario_id)
+
+        flash('Item eliminado del carrito', 'info')
+    except Exception as e:
+        db.session.rollback()
+        flash('Error al eliminar item', 'danger')
+        app.logger.error(f'Error al eliminar item: {str(e)}')
+
+    return redirect(url_for('cart'))
+***
+
+5. Vaciar Carrito Completo
+
+***
+@app.route('/clear_cart')
+@login_required
+def clear_cart():
+    try:
+        usuario_id = session['user_id']
+        items = Carrito.query.filter_by(ID_Users=usuario_id).all()
+
+        # Registrar que quitó cada producto
+        for item in items:
+            producto = Producto.query.get(item.ID_Producto)
+            historial = HistorialCarrito(
+                ID_Users=usuario_id,
+                ID_Producto=item.ID_Producto,
+                accion='quitar',
+                cantidad=item.cantidad,
+                precio_momento=producto.precio if producto else 0,
+                valor_total=(producto.precio * item.cantidad) if producto else 0
+            )
+            db.session.add(historial)
+
+        Carrito.query.filter_by(ID_Users=usuario_id).delete()
+        db.session.commit()
+
+        actualizar_metricas_usuario(usuario_id)
+
+        flash('Carrito vaciado', 'info')
+    except Exception as e:
+        db.session.rollback()
+        flash('Error al vaciar carrito', 'danger')
+        app.logger.error(f'Error al vaciar carrito: {str(e)}')
+
+    return redirect(url_for('cart'))
+***
+
+6. Proceso de Compra (Optimizado)
+
+***
+@app.route('/comprar', methods=['POST'])
+@login_required
+def comprar():
+    usuario_id = session['user_id']
+    try:
+        items = Carrito.query.filter_by(ID_Users=usuario_id).all()
+        if not items:
+            flash("Tu carrito está vacío", "warning")
+            return redirect(url_for('cart'))
+
+        # Calcular total y validar stock
+        total = 0.0
+        for item in items:
+            producto = Producto.query.get(item.ID_Producto)
+            if not producto:
+                flash("Un producto en tu carrito ya no existe", "danger")
+                return redirect(url_for('cart'))
+            if producto.stock < item.cantidad:
+                flash(f'Stock insuficiente para {producto.nombre}', 'danger')
+                return redirect(url_for('cart'))
+            total += producto.precio * item.cantidad
+
+        wallet = Wallet.query.filter_by(ID_Users=usuario_id).first()
+
+        # === VALIDACIÓN DE SALDO ===
+        if not wallet or wallet.saldo < total:
+            saldo_faltante = total - (wallet.saldo if wallet else 0)
+            flash(f'Saldo insuficiente. Te faltan ${saldo_faltante:.2f}. Por favor recarga tu wallet.', 'danger')
+            return redirect(url_for('wallet'))
+
+        # === TRANSACCIÓN ATÓMICA ===
+        saldo_anterior = wallet.saldo
+        wallet.saldo -= total
+
+        # Crear pedido
+        pedido = Pedido(ID_Users=usuario_id, total=total)
+        db.session.add(pedido)
+        db.session.flush()
+
+        # Registrar transacción wallet (SOLO tipo 'compra')
+        transaccion = TransaccionWallet(
+            ID_Wallet=wallet.ID_Wallet,
+            ID_Users=usuario_id,
+            tipo='compra',
+            monto=-total,
+            saldo_anterior=saldo_anterior,
+            saldo_nuevo=wallet.saldo,
+            descripcion=f'Compra - Pedido #{pedido.ID_Pedido}',
+            ID_Pedido=pedido.ID_Pedido
+        )
+        db.session.add(transaccion)
+
+        # Procesar cada item
+        for item in items:
+            producto = Producto.query.get(item.ID_Producto)
+
+            # Crear detalle
+            detalle = DetallePedido(
+                ID_Pedido=pedido.ID_Pedido,
+                ID_Producto=producto.ID_Producto,
+                cantidad=item.cantidad,
+                precio_unitario=producto.precio
+            )
+            db.session.add(detalle)
+
+            # Reducir stock
+            producto.stock -= item.cantidad
+
+            # === REGISTRAR COMPRA EN HISTORIAL ===
+            historial_compra = HistorialCarrito(
+                ID_Users=usuario_id,
+                ID_Producto=producto.ID_Producto,
+                accion='comprar',
+                cantidad=item.cantidad,
+                precio_momento=producto.precio,
+                valor_total=producto.precio * item.cantidad,
+                ID_Pedido=pedido.ID_Pedido
+            )
+            db.session.add(historial_compra)
+
+        # Limpiar carrito
+        Carrito.query.filter_by(ID_Users=usuario_id).delete()
+
+        db.session.commit()
+
+        # === ACTUALIZAR MÉTRICAS ===
+        actualizar_metricas_usuario(usuario_id)
+
+        flash(f"✓ Compra realizada con éxito. Pedido #{pedido.ID_Pedido}", "success")
+        return redirect(url_for('historial'))
+
+    except Exception as e:
+        db.session.rollback()
+        flash("Error al procesar la compra", "danger")
+        app.logger.error(f'Error en comprar: {str(e)}')
+        return redirect(url_for('cart'))
+***
+
+7. Recargar Saldo (Simplificado)
+
+***
+@app.route('/recargar_saldo', methods=['POST'])
+@login_required
+def recargar_saldo():
+    try:
+        usuario_id = session['user_id']
+        monto = float(request.form.get('monto', 0))
+
+        if monto <= 0:
+            flash('El monto debe ser mayor a 0', 'warning')
+            return redirect(url_for('wallet'))
+
+        if monto > 10000:
+            flash('El monto máximo es $10,000', 'warning')
+            return redirect(url_for('wallet'))
+
+        wallet = Wallet.query.filter_by(ID_Users=usuario_id).first()
+        saldo_anterior = wallet.saldo
+        wallet.saldo += monto
+
+        # === REGISTRAR TRANSACCIÓN (SOLO tipo 'recarga') ===
+        transaccion = TransaccionWallet(
+            ID_Wallet=wallet.ID_Wallet,
+            ID_Users=usuario_id,
+            tipo='recarga',
+            monto=monto,
+            saldo_anterior=saldo_anterior,
+            saldo_nuevo=wallet.saldo,
+            descripcion='Recarga de saldo'
+        )
+        db.session.add(transaccion)
+        db.session.commit()
+
+        # === ACTUALIZAR MÉTRICAS ===
+        actualizar_metricas_usuario(usuario_id)
+
+        flash(f'¡Saldo recargado! Se agregaron ${monto:.2f} a tu wallet', 'success')
+        return redirect(url_for('wallet'))
+
+    except Exception as e:
+        db.session.rollback()
+        flash('Error al recargar saldo', 'danger')
+        app.logger.error(f'Error al recargar saldo: {str(e)}')
+        return redirect(url_for('wallet'))
+***
+
+
+8. Admin Agregar Saldo (tipo 'admin')
+
+***
+@app.route('/admin/usuarios/agregar_saldo/<int:usuario_id>', methods=['POST'])
+@admin_required
+def admin_agregar_saldo(usuario_id):
+    try:
+        monto = float(request.form.get('monto', 0))
+        wallet = Wallet.query.filter_by(ID_Users=usuario_id).first()
+
+        if wallet and monto > 0:
+            saldo_anterior = wallet.saldo
+            wallet.saldo += monto
+
+            # === REGISTRAR TRANSACCIÓN (tipo 'admin') ===
+            transaccion = TransaccionWallet(
+                ID_Wallet=wallet.ID_Wallet,
+                ID_Users=usuario_id,
+                tipo='admin',
+                monto=monto,
+                saldo_anterior=saldo_anterior,
+                saldo_nuevo=wallet.saldo,
+                descripcion=f'Recarga administrativa por admin'
+            )
+            db.session.add(transaccion)
+            db.session.commit()
+
+            actualizar_metricas_usuario(usuario_id)
+
+            flash(f'Saldo agregado exitosamente', 'success')
+        else:
+            flash('Wallet no encontrada o monto inválido', 'danger')
+
+    except Exception as e:
+        db.session.rollback()
+        flash('Error al agregar saldo', 'danger')
+        app.logger.error(f'Error al agregar saldo: {str(e)}')
+
+    return redirect(url_for('admin_usuarios'))
+***
+
+9. Ruta de Analytics Completa
+
+***
+@app.route('/admin/analytics')
+@admin_required
+def admin_analytics():
+    """Panel de analytics completo para análisis de datos"""
+
+    # === MÉTRICAS GENERALES ===
+    total_usuarios = Usuario.query.count()
+    total_ventas = db.session.query(db.func.sum(Pedido.total)).scalar() or 0
+    total_pedidos = Pedido.query.count()
+    ticket_promedio_global = total_ventas / total_pedidos if total_pedidos > 0 else 0
+
+    # === SEGMENTACIÓN DE CLIENTES ===
+    usuarios_por_segmento = db.session.query(
+        Usuario.segmento_cliente,
+        db.func.count(Usuario.ID_Users).label('cantidad')
+    ).group_by(Usuario.segmento_cliente).all()
+
+    segmentacion = {seg: cant for seg, cant in usuarios_por_segmento}
+
+    # === TOP 10 CLIENTES (VIP) ===
+    top_clientes = Usuario.query.filter(
+        Usuario.total_compras > 0
+    ).order_by(Usuario.total_gastado.desc()).limit(10).all()
+
+    # === PRODUCTOS MÁS VENDIDOS ===
+    productos_mas_vendidos = db.session.query(
+        Producto.nombre,
+        Producto.imagen,
+        db.func.sum(DetallePedido.cantidad).label('total_vendido'),
+        db.func.sum(DetallePedido.cantidad * DetallePedido.precio_unitario).label('ingresos')
+    ).join(DetallePedido).group_by(Producto.ID_Producto).order_by(db.desc('total_vendido')).limit(10).all()
+
+    # === PRODUCTOS MÁS AGREGADOS AL CARRITO (pero NO comprados) ===
+    productos_abandonados = db.session.query(
+        Producto.nombre,
+        db.func.count(HistorialCarrito.ID_Historial).label('veces_agregado'),
+        db.func.sum(HistorialCarrito.valor_total).label('valor_perdido')
+    ).join(HistorialCarrito).filter(
+        HistorialCarrito.accion == 'agregar',
+        HistorialCarrito.ID_Pedido == None
+    ).group_by(Producto.ID_Producto).order_by(db.desc('veces_agregado')).limit(10).all()
+
+    # === MÉTRICAS DE WALLET ===
+    total_recargado = db.session.query(
+        db.func.sum(TransaccionWallet.monto)
+    ).filter(TransaccionWallet.tipo == 'recarga').scalar() or 0
+
+    total_recargas = db.session.query(
+        db.func.count(TransaccionWallet.ID_Transaccion)
+    ).filter(TransaccionWallet.tipo == 'recarga').scalar() or 0
+
+    recarga_promedio_global = total_recargado / total_recargas if total_recargas > 0 else 0
+
+    # === TASA DE CONVERSIÓN GLOBAL ===
+    total_productos_agregados = db.session.query(
+        db.func.sum(HistorialCarrito.cantidad)
+    ).filter(HistorialCarrito.accion == 'agregar').scalar() or 0
+
+    total_productos_comprados = db.session.query(
+        db.func.sum(DetallePedido.cantidad)
+    ).scalar() or 0
+
+    tasa_conversion_global = (total_productos_comprados / total_productos_agregados * 100) if total_productos_agregados > 0 else 0
+
+    # === CARRITOS ABANDONADOS ===
+    total_abandonos = db.session.query(
+        db.func.count(db.distinct(HistorialCarrito.ID_Users))
+    ).filter(HistorialCarrito.accion == 'abandonar').scalar() or 0
+
+    valor_abandonos = db.session.query(
+        db.func.sum(HistorialCarrito.valor_total)
+    ).filter(HistorialCarrito.accion == 'abandonar').scalar() or 0
+
+    # === VENTAS POR DÍA (Últimos 30 días) ===
+    hace_30_dias = datetime.utcnow() - timedelta(days=30)
+    ventas_diarias = db.session.query(
+        db.func.date(Pedido.fecha).label('fecha'),
+        db.func.sum(Pedido.total).label('total_dia'),
+        db.func.count(Pedido.ID_Pedido).label('pedidos_dia')
+    ).filter(Pedido.fecha >= hace_30_dias).group_by(db.func.date(Pedido.fecha)).order_by('fecha').all()
+
+    # === USUARIOS NUEVOS POR DÍA (Últimos 30 días) ===
+    usuarios_nuevos_diarios = db.session.query(
+        db.func.date(Usuario.fecha_registro).label('fecha'),
+        db.func.count(Usuario.ID_Users).label('nuevos')
+    ).filter(Usuario.fecha_registro >= hace_30_dias).group_by(db.func.date(Usuario.fecha_registro)).order_by('fecha').all()
+
+    return render_template('admin/analytics.html',
+        # Métricas generales
+        total
+        total_usuarios=total_usuarios,
+        total_ventas=total_ventas,
+        total_pedidos=total_pedidos,
+        ticket_promedio_global=ticket_promedio_global,
+
+        # Segmentación
+        segmentacion=segmentacion,
+        top_clientes=top_clientes,
+
+        # Productos
+        productos_mas_vendidos=productos_mas_vendidos,
+        productos_abandonados=productos_abandonados,
+
+        # Wallet
+        total_recargado=total_recargado,
+        total_recargas=total_recargas,
+        recarga_promedio_global=recarga_promedio_global,
+
+        # Conversión
+        tasa_conversion_global=tasa_conversion_global,
+        total_abandonos=total_abandonos,
+        valor_abandonos=valor_abandonos,
+
+        # Temporal
+        ventas_diarias=ventas_diarias,
+        usuarios_nuevos_diarios=usuarios_nuevos_diarios
+    )
+***
+
+10. Ruta para Ver Métricas Detalladas de Usuario
+
+***
+@app.route('/admin/usuario/<int:usuario_id>/metricas')
+@admin_required
+def admin_usuario_metricas(usuario_id):
+    """Ver métricas detalladas de un usuario específico"""
+
+    usuario = Usuario.query.get_or_404(usuario_id)
+
+    # === HISTORIAL DE TRANSACCIONES WALLET ===
+    transacciones = TransaccionWallet.query.filter_by(
+        ID_Users=usuario_id
+    ).order_by(TransaccionWallet.fecha.desc()).limit(50).all()
+
+    # Separar por tipo
+    recargas = [t for t in transacciones if t.tipo == 'recarga']
+    compras = [t for t in transacciones if t.tipo == 'compra']
+    admin_recargas = [t for t in transacciones if t.tipo == 'admin']
+
+    # === HISTORIAL DE CARRITO ===
+    historial_carrito = db.session.query(
+        HistorialCarrito,
+        Producto.nombre.label('producto_nombre')
+    ).join(Producto).filter(
+        HistorialCarrito.ID_Users == usuario_id
+    ).order_by(HistorialCarrito.fecha.desc()).limit(100).all()
+
+    # Agrupar por acción
+    agregados = [(h[0], h[1]) for h in historial_carrito if h[0].accion == 'agregar']
+    quitados = [(h[0], h[1]) for h in historial_carrito if h[0].accion == 'quitar']
+    comprados = [(h[0], h[1]) for h in historial_carrito if h[0].accion == 'comprar']
+    abandonados = [(h[0], h[1]) for h in historial_carrito if h[0].accion == 'abandonar']
+
+    # === PRODUCTOS MÁS COMPRADOS POR ESTE USUARIO ===
+    productos_favoritos = db.session.query(
+        Producto.nombre,
+        Producto.imagen,
+        db.func.sum(DetallePedido.cantidad).label('total_comprado'),
+        db.func.sum(DetallePedido.cantidad * DetallePedido.precio_unitario).label('gasto_total')
+    ).join(DetallePedido).join(Pedido).filter(
+        Pedido.ID_Users == usuario_id
+    ).group_by(Producto.ID_Producto).order_by(db.desc('total_comprado')).limit(10).all()
+
+    # === PRODUCTOS QUE AGREGÓ PERO NO COMPRÓ ===
+    productos_no_comprados = db.session.query(
+        Producto.nombre,
+        db.func.sum(HistorialCarrito.cantidad).label('veces_agregado'),
+        db.func.sum(HistorialCarrito.valor_total).label('valor_total')
+    ).join(HistorialCarrito).filter(
+        HistorialCarrito.ID_Users == usuario_id,
+        HistorialCarrito.accion == 'agregar',
+        HistorialCarrito.ID_Pedido == None
+    ).group_by(Producto.ID_Producto).order_by(db.desc('veces_agregado')).limit(10).all()
+
+    # === ESTADÍSTICAS ADICIONALES ===
+    # Promedio de días entre compras
+    if usuario.total_compras > 1:
+        pedidos_fechas = [p.fecha for p in usuario.pedidos]
+        pedidos_fechas.sort()
+        diferencias = [(pedidos_fechas[i+1] - pedidos_fechas[i]).days for i in range(len(pedidos_fechas)-1)]
+        promedio_dias_entre_compras = sum(diferencias) / len(diferencias) if diferencias else 0
+    else:
+        promedio_dias_entre_compras = 0
+
+    return render_template('admin/usuario_metricas.html',
+        usuario=usuario,
+        transacciones=transacciones,
+        recargas=recargas,
+        compras=compras,
+        admin_recargas=admin_recargas,
+        historial_carrito=historial_carrito,
+        agregados=agregados,
+        quitados=quitados,
+        comprados=comprados,
+        abandonados=abandonados,
+        productos_favoritos=productos_favoritos,
+        productos_no_comprados=productos_no_comprados,
+        promedio_dias_entre_compras=promedio_dias_entre_compras
+    )
+***
+
+11. Ruta para Exportar Datos (CSV para análisis)
+
+***
+@app.route('/admin/exportar/usuarios_csv')
+@admin_required
+def exportar_usuarios_csv():
+    """Exportar datos de usuarios a CSV para análisis"""
+    import csv
+    from io import StringIO
+    from flask import make_response
+
+    # Crear CSV en memoria
+    si = StringIO()
+    writer = csv.writer(si)
+
+    # Headers
+    writer.writerow([
+        'ID_Usuario', 'Nombre', 'Email', 'Fecha_Registro', 'Segmento',
+        'Total_Compras', 'Total_Gastado', 'Ticket_Promedio',
+        'Total_Recargas', 'Dinero_Recargado', 'Recarga_Promedio',
+        'Productos_Carrito_Actual', 'Valor_Carrito_Actual',
+        'Total_Productos_Agregados', 'Carritos_Abandonados',
+        'Tasa_Conversion', 'Dias_Desde_Ultima_Compra', 'Saldo_Actual'
+    ])
+
+    # Datos
+    usuarios = Usuario.query.all()
+    for u in usuarios:
+        writer.writerow([
+            u.ID_Users,
+            u.nombre,
+            u.email,
+            u.fecha_registro.strftime('%Y-%m-%d') if u.fecha_registro else '',
+            u.segmento_cliente,
+            u.total_compras,
+            f'{u.total_gastado:.2f}',
+            f'{u.ticket_promedio:.2f}',
+            u.total_recargas,
+            f'{u.dinero_recargado_total:.2f}',
+            f'{u.recarga_promedio:.2f}',
+            u.productos_carrito_actual,
+            f'{u.valor_carrito_actual:.2f}',
+            u.productos_agregados_carrito_total,
+            u.carritos_abandonados,
+            f'{u.tasa_conversion:.2f}',
+            u.dias_desde_ultima_compra or '',
+            f'{u.wallet.saldo:.2f}' if u.wallet else '0.00'
+        ])
+
+    # Preparar respuesta
+    output = make_response(si.getvalue())
+    output.headers["Content-Disposition"] = "attachment; filename=usuarios_analytics.csv"
+    output.headers["Content-type"] = "text/csv"
+
+    return output
+
+@app.route('/admin/exportar/productos_csv')
+@admin_required
+def exportar_productos_csv():
+    """Exportar análisis de productos a CSV"""
+    import csv
+    from io import StringIO
+    from flask import make_response
+
+    si = StringIO()
+    writer = csv.writer(si)
+
+    # Headers
+    writer.writerow([
+        'ID_Producto', 'Nombre', 'Precio', 'Stock', 'Disponible',
+        'Total_Vendido', 'Ingresos_Totales',
+        'Veces_Agregado_Carrito', 'Veces_Comprado',
+        'Tasa_Conversion_Producto'
+    ])
+
+    # Datos
+    productos = Producto.query.all()
+    for p in productos:
+        # Calcular ventas
+        total_vendido = db.session.query(
+            db.func.sum(DetallePedido.cantidad)
+        ).filter(DetallePedido.ID_Producto == p.ID_Producto).scalar() or 0
+
+        ingresos = db.session.query(
+            db.func.sum(DetallePedido.cantidad * DetallePedido.precio_unitario)
+        ).filter(DetallePedido.ID_Producto == p.ID_Producto).scalar() or 0
+
+        # Calcular agregados al carrito
+        veces_agregado = db.session.query(
+            db.func.sum(HistorialCarrito.cantidad)
+        ).filter(
+            HistorialCarrito.ID_Producto == p.ID_Producto,
+            HistorialCarrito.accion == 'agregar'
+        ).scalar() or 0
+
+        veces_comprado = db.session.query(
+            db.func.sum(HistorialCarrito.cantidad)
+        ).filter(
+            HistorialCarrito.ID_Producto == p.ID_Producto,
+            HistorialCarrito.accion == 'comprar'
+        ).scalar() or 0
+
+        tasa_conv = (veces_comprado / veces_agregado * 100) if veces_agregado > 0 else 0
+
+        writer.writerow([
+            p.ID_Producto,
+            p.nombre,
+            f'{p.precio:.2f}',
+            p.stock,
+            'Sí' if p.disponible else 'No',
+            total_vendido,
+            f'{ingresos:.2f}',
+            veces_agregado,
+            veces_comprado,
+            f'{tasa_conv:.2f}%'
+        ])
+
+    output = make_response(si.getvalue())
+    output.headers["Content-Disposition"] = "attachment; filename=productos_analytics.csv"
+    output.headers["Content-type"] = "text/csv"
+
+    return output
+***
+
+
+
+
+Script SQL COMPLETO
+
+***
+-- ============================================
+-- SCRIPT DE MIGRACIÓN COMPLETO
+-- Axion Store Analytics System
+-- ============================================
+
+-- Agregar columnas de métricas a users
+ALTER TABLE users
+ADD COLUMN total_compras INT DEFAULT 0,
+ADD COLUMN total_gastado FLOAT DEFAULT 0.0,
+ADD COLUMN ticket_promedio FLOAT DEFAULT 0.0,
+ADD COLUMN ultimo_pedido_fecha DATETIME,
+ADD COLUMN dias_desde_ultima_compra INT,
+ADD COLUMN total_recargas INT DEFAULT 0,
+ADD COLUMN dinero_recargado_total FLOAT DEFAULT 0.0,
+ADD COLUMN recarga_promedio FLOAT DEFAULT 0.0,
+ADD COLUMN ultima_recarga_fecha DATETIME,
+ADD COLUMN productos_carrito_actual INT DEFAULT 0,
+ADD COLUMN valor_carrito_actual FLOAT DEFAULT 0.0,
+ADD COLUMN productos_agregados_carrito_total INT DEFAULT 0,
+ADD COLUMN carritos_abandonados INT DEFAULT 0,
+ADD COLUMN tasa_conversion FLOAT DEFAULT 0.0,
+ADD COLUMN segmento_cliente VARCHAR(50) DEFAULT 'nuevo',
+ADD COLUMN ultima_actividad DATETIME DEFAULT CURRENT_TIMESTAMP,
+ADD INDEX idx_segmento (segmento_cliente),
+ADD INDEX idx_total_gastado (total_gastado),
+ADD INDEX idx_ultima_actividad (ultima_actividad);
+
+-- Crear tabla historial_carrito
+CREATE TABLE historial_carrito (
+    ID_Historial INT AUTO_INCREMENT PRIMARY KEY,
+    ID_Users INT NOT NULL,
+    ID_Producto INT NOT NULL,
+    accion VARCHAR(20) NOT NULL COMMENT 'agregar, quitar, comprar, abandonar',
+    cantidad INT NOT NULL,
+    precio_momento FLOAT NOT NULL,
+    valor_total FLOAT NOT NULL,
+    fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+    ID_Pedido INT,
+
+    FOREIGN KEY (ID_Users) REFERENCES users(ID_Users) ON DELETE CASCADE,
+    FOREIGN KEY (ID_Producto) REFERENCES producto(ID_Producto) ON DELETE CASCADE,
+    FOREIGN KEY (ID_Pedido) REFERENCES pedido(ID_Pedido) ON DELETE SET NULL,
+
+    INDEX idx_usuario_fecha (ID_Users, fecha),
+    INDEX idx_accion (accion),
+    INDEX idx_producto (ID_Producto),
+    INDEX idx_fecha (fecha)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+COMMENT='Historial completo de acciones en el carrito para analytics';
+
+-- Crear tabla transacciones_wallet
+CREATE TABLE transacciones_wallet (
+    ID_Transaccion INT AUTO_INCREMENT PRIMARY KEY,
+    ID_Wallet INT NOT NULL,
+    ID_Users INT NOT NULL,
+    tipo VARCHAR(20) NOT NULL COMMENT 'recarga, compra, admin',
+    monto FLOAT NOT NULL,
+    saldo_anterior FLOAT NOT NULL,
+    saldo_nuevo FLOAT NOT NULL,
+    descripcion VARCHAR(200),
+    ID_Pedido INT,
+    fecha DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (ID_Wallet) REFERENCES wallet(ID_Wallet) ON DELETE CASCADE,
+    FOREIGN KEY (ID_Users) REFERENCES users(ID_Users) ON DELETE CASCADE,
+    FOREIGN KEY (ID_Pedido) REFERENCES pedido(ID_Pedido) ON DELETE SET NULL,
+
+    INDEX idx_wallet (ID_Wallet),
+    INDEX idx_usuario_tipo (ID_Users, tipo),
+    INDEX idx_fecha (fecha),
+    INDEX idx_tipo (tipo)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+COMMENT='Historial de todas las transacciones de wallet';
+
+-- Agregar columnas adicionales a producto (opcional para análisis)
+ALTER TABLE producto
+ADD COLUMN descripcion TEXT,
+ADD COLUMN marca VARCHAR(100),
+ADD INDEX idx_marca (marca);
+
+-- ============================================
+-- SCRIPT PARA CALCULAR MÉTRICAS INICIALES
+-- Ejecutar DESPUÉS de crear las tablas
+-- ============================================
+
+-- Actualizar métricas de compras para usuarios existentes
+UPDATE users u
+LEFT JOIN (
+    SELECT
+        ID_Users,
+        COUNT(*) as total_pedidos,
+        SUM(total) as total_gastado,
+        MAX(fecha) as ultimo_pedido
+    FROM pedido
+    GROUP BY ID_Users
+) p ON u.ID_Users = p.ID_Users
+SET
+    u.total_compras = IFNULL(p.total_pedidos, 0),
+    u.total_gastado = IFNULL(p.total_gastado, 0.0),
+    u.ticket_promedio = CASE
+        WHEN IFNULL(p.total_pedidos, 0) > 0
+        THEN IFNULL(p.total_gastado, 0) / IFNULL(p.total_pedidos, 1)
+        ELSE 0
+    END,
+    u.ultimo_pedido_fecha = p.ultimo_pedido,
+    u.dias_desde_ultima_compra = CASE
+        WHEN p.ultimo_pedido IS NOT NULL
+        THEN DATEDIFF(NOW(), p.ultimo_pedido)
+        ELSE NULL
+    END;
+
+-- Actualizar segmento de clientes
+UPDATE users
+SET segmento_cliente = CASE
+    WHEN total_compras = 0 THEN 'nuevo'
+    WHEN total_compras >= 10 OR total_gastado >= 5000 THEN 'vip'
+    WHEN dias_desde_ultima_compra > 60 THEN 'inactivo'
+    ELSE 'activo'
+END;
+
+-- Actualizar métricas de carrito actual
+UPDATE users u
+LEFT JOIN (
+    SELECT
+        c.ID_Users,
+        SUM(c.cantidad) as total_items,
+        SUM(c.cantidad * p.precio) as valor_total
+    FROM carrito c
+    JOIN producto p ON c.ID_Producto = p.ID_Producto
+    GROUP BY c.ID_Users
+) cart ON u.ID_Users = cart.ID_Users
+SET
+    u.productos_carrito_actual = IFNULL(cart.total_items, 0),
+    u.valor_carrito_actual = IFNULL(cart.valor_total, 0.0);
+
+-- ============================================
+-- VISTAS ÚTILES PARA REPORTES
+-- ============================================
+
+-- Vista: Resumen de ventas diarias
+CREATE OR REPLACE VIEW v_ventas_diarias AS
+SELECT
+    DATE(fecha) as fecha,
+    COUNT(*) as total_pedidos,
+    SUM(total) as ventas_totales,
+    AVG(total) as ticket_promedio,
+    COUNT(DISTINCT ID_Users) as clientes_unicos
+FROM pedido
+GROUP BY DATE(fecha)
+ORDER BY fecha DESC;
+
+-- Vista: Productos más vendidos
+CREATE OR REPLACE VIEW v_productos_top AS
+SELECT
+    p.ID_Producto,
+    p.nombre,
+    p.precio,
+    p.stock,
+    SUM(dp.cantidad) as total_vendido,
+    SUM(dp.cantidad * dp.precio_unitario) as ingresos_totales,
+    COUNT(DISTINCT dp.ID_Pedido) as pedidos_con_producto
+FROM producto p
+JOIN detalle_pedido dp ON p.ID_Producto = dp.ID_Producto
+GROUP BY p.ID_Producto
+ORDER BY total_vendido DESC;
+
+-- Vista: Clientes VIP
+CREATE OR REPLACE VIEW v_clientes_vip AS
+SELECT
+    ID_Users,
+    nombre,
+    email,
+    total_compras,
+    total_gastado,
+    ticket_promedio,
+    segmento_cliente,
+    dias_desde_ultima_compra
+FROM users
+WHERE segmento_cliente = 'vip'
+ORDER BY total_gastado DESC;
+
+-- ============================================
+-- ÍNDICES ADICIONALES PARA OPTIMIZACIÓN
+-- ============================================
+
+-- Índice compuesto para búsquedas frecuentes
+CREATE INDEX idx_pedido_usuario_fecha ON pedido(ID_Users, fecha DESC);
+CREATE INDEX idx_detalle_pedido_producto ON detalle_pedido(ID_Producto, cantidad);
+
+-- ============================================
+-- TRIGGERS PARA MANTENER MÉTRICAS ACTUALIZADAS
+-- (Opcional - solo si no usas actualizar_metricas_usuario())
+-- ============================================
+
+-- Trigger: Actualizar última actividad al crear pedido
+DELIMITER $$
+CREATE TRIGGER trg_pedido_after_insert
+AFTER INSERT ON pedido
+FOR EACH ROW
+BEGIN
+    UPDATE users
+    SET ultima_actividad = NOW()
+    WHERE ID_Users = NEW.ID_Users;
+END$$
+DELIMITER ;
+
+-- Trigger: Actualizar última actividad al agregar al carrito
+DELIMITER $$
+CREATE TRIGGER trg_carrito_after_insert
+AFTER INSERT ON carrito
+FOR EACH ROW
+BEGIN
+    UPDATE users
+    SET ultima_actividad = NOW()
+    WHERE ID_Users = NEW.ID_Users;
+END$$
+DELIMITER ;
+***
+
+Template HTML: admin/analytics.html (parece que esta incompleto)
+
+***
+{% extends "base.html" %}
+
+{% block title %}Axion Store - Analytics{% endblock %}
+
+{% block content %}
+<div class="container my-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="display-4 fw-bold">
+            <i class="fas fa-chart-line"></i> Panel de Analytics
+        </h1>
+        <div>
+            <a href="{{ url_for('exportar_usuarios_csv') }}" class="btn btn-success me-2">
+                <i class="fas fa-download"></i> Exportar Usuarios
+            </a>
+            <a href="{{ url_for('exportar_productos_csv') }}" class="btn btn-success me-2">
+                <i class="fas fa-download"></i> Exportar Productos
+            </a>
+            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left"></i> Volver
+            </a>
+        </div>
+    </div>
+
+    <!-- MÉTRICAS GENERALES -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card card-custom border-0 text-center h-100">
+                <div class="card-body">
+                    <i class="fas fa-dollar-sign fa-3x mb-3 text-success"></i>
+                    <h3 class="fw-bold">${{ "%.2f"|format(total_ventas) }}</h3>
+                    <p class="mb-0 text-muted">Ventas Totales</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card card-custom border-0 text-center h-100">
+                <div class="card-body">
+                    <i class="fas fa-shopping-bag fa-3x mb-3 text-primary"></i>
+                    <h3 class="fw-bold">{{ total_pedidos }}</h3>
+                    <p class="mb-0 text-muted">Pedidos Totales</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card card-custom border-0 text-center h-100">
+                <div class="card-body">
+                    <i class="fas fa-receipt fa-3x mb-3 text-info"></i>
+                    <h3 class="fw-bold">${{ "%.2f"|format(ticket_promedio_global) }}</h3>
+                    <p class="mb-0 text-muted">Ticket Promedio</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="card card-custom border-0 text-center h-100">
+                <div class="card-body">
+                    <i class="fas fa-users fa-3x mb-3 text-warning"></i>
+                    <h3 class="fw-bold">{{ total_usuarios }}</h3>
+                    <p class="mb-0 text-muted">Usuarios Registrados</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MÉTRICAS DE WALLET Y CONVERSIÓN -->
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card card-custom border-0 h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="fas fa-wallet text-success"></i> Métricas de Wallet</h5>
+                    <hr>
+                    <div class="d-flex justify-content-between mb-3">
+                        <span>Total Recargado:</span>
+                        <strong class="text-success">${{ "%.2f"|format(total_recargado) }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-3">
+                        <span>Total Recargas:</span>
+                        <strong>{{ total_recargas }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>Recarga Promedio:</span>
+                        <strong>${{ "%.2f"|format(recarga_promedio_global) }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card card-custom border-0 h-100">
+                <div class="card-body text-center">
+                    <h5 class="card-title"><i class="fas fa-chart-pie text-primary"></i> Tasa de Conversión</h5>
+                    <hr>
+                    <div class="display-3 fw-bold text-primary mb-2">
+                        {{ "%.1f"|format(tasa_conversion_global) }}%
+                    </div>
+                    <p class="text-muted mb-0">Conversión Global</p>
+                    <small class="text-muted">Productos comprados vs agregados</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card card-custom border-0 h-100">
+                <div class="card-body">
+                    <h5 class="card-title"><i class="fas fa-shopping-cart text-danger"></i> Carritos Abandonados</h5>
+                    <hr>
+                    <div class="d-flex justify-content-between mb-3">
+                        <span>Total Abandonos:</span>
+                        <strong class="text-danger">{{ total_abandonos }}</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>Valor Perdido:</span>
+                        <strong class="text-danger">${{ "%.2f"|format(valor_abandonos) }}</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SEGMENTACIÓN DE CLIENTES -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card card-custom border-0">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">
+                        <i class="fas fa-users-cog"></i> Segmentación de Clientes
+                    </h5>
+                    <div class="row text-center g-3">
+                        <div class="col-md-3">
+                            <div class="p-4 bg-light rounded">
+                                <h2 class="text-primary fw-bold">{{ segmentacion.get('nuevo', 0) }}</h2>
+                                <h6 class="mb-2">Nuevos</h6>
+                                <small class="text-muted">Sin compras realizadas</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="p-4 bg-light rounded">
+                                <h2 class="text-success fw-bold">{{ segmentacion.get('activo', 0) }}</h2>
+                                <h6 class="mb-2">Activos</h6>
+                                <small class="text-muted">Con compras recientes</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="p-4 bg-light rounded">
+                                <h2 class="text-warning fw-bold">{{ segmentacion.get('vip', 0) }}</h2>
+                                <h6 class="mb-2">VIP</h6>
+                                <small class="text-muted">10+ compras o $5000+</small>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="p-4 bg-light rounded">
+                                <h2 class="text-danger fw-bold">{{ segmentacion.get('inactivo', 0) }}</h2>
+                                <h6 class="mb-2">Inactivos</h6>
+                                <small class="text-muted">+60 días sin comprar</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOP 10 CLIENTES VIP -->
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card card-custom border-0">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">
+                        <i class="fas fa-trophy text-warning"></i> Top 10 Clientes VIP
+                    </h5>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Nombre</th>
+                                    <th>Email</th>
+                                    <th>Compras</th>
+                                    <th>Total Gastado</th>
+                                    <th>Ticket Promedio</th>
+                                    <th>Segmento</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for cliente in top_clientes %}
+                                <tr>
+                                    <td>{{ loop.index }}</td>
+                                    <td><strong>{{ cliente.nombre }}</strong></td>
+                                    <td>{{ cliente.email }}</td>
+                                    <td><span class="badge bg-primary">{{ cliente.total_compras }}</span></td>
+                                    <td><strong class="text-success">${{ "%.2f"|format(cliente.total_gastado) }}</strong></td>
+                                    <td>${{ "%.2f"|format(cliente.ticket_promedio) }}</td>
+                                    <td>
+                                        {% if cliente.segmento_cliente == 'vip' %}
+                                            <span class="badge bg-warning text-dark">VIP</span>
+                                        {% elif cliente.segmento_cliente == 'activo' %}
+                                            <span class="badge bg-success">Activo</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{{ url_for('admin_usuario_metricas', usuario_id=cliente.ID_Users) }}"
+                                           class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-chart-bar"></i> Ver Métricas
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRODUCTOS MÁS VENDIDOS -->
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card card-custom border-0 h-100">
+                <div class="card-body">
+                    <h5 class="card-title mb-4">
+                        <i class="fas fa-fire text-danger"></i> Productos Más Vendidos
+                    </h5>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Producto</th>
+                                    <th class="text-center">Vendidos</th>
+***

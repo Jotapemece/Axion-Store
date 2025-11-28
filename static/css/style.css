@@ -1,0 +1,1044 @@
+/* ==================== PALETAS - LUZ / OSCURO (INTEGRADAS) ==================== */
+/* Paletas tomadas de tu imagen:
+   - Modo claro: #f8f9fa (fondo), #ffffff (tarjetas), #21324a (texto/acento), #6c757d (texto secundario)
+   - Modo oscuro: #1a1a2e (fondo), #232343 (tarjetas), #ffffff (texto), #a0aab4 (texto secundario), #5865f2 (acento)
+*/
+
+/* ----- MODO CLARO (DEFAULT) ----- */
+:root {
+    /* Palette */
+    --ps-bg: #f8f9fa;      /* Fondo principal claro */
+    --ps-card: #ffffff;    /* Fondo tarjetas claro */
+    --ps-text: #21324a;    /* Texto principal claro (azul oscuro) */
+    --ps-text-sec: #6c757d;/* Texto secundario claro */
+    --ps-accent: #21324a;  /* Acento claro (azul corporativo) */
+
+    /* Legacy variable mappings (preserve existing CSS that uses old names) */
+    --primary: #21324a;      /* Azul corporativo profundo */
+    --secondary: #6c757d;   /* Gris azulado secundario */
+    --accent: var(--ps-accent);
+    --light: var(--ps-bg);
+    --dark: #111827; /* neutral dark used in some components */
+
+    /* Dark-mode fallbacks (kept for compatibility) */
+    --dark-bg: #101624;
+    --dark-card: #18213a;
+    --dark-text: #eaf1fb;
+    --dark-blue: #1e335c;
+
+    --color-icon: var(--ps-accent);
+
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+/* ----- MODO OSCURO (cuando se aplica la clase .dark-mode en <body> o wrapper) ----- */
+.dark-mode {
+    --ps-bg: #1a1a2e;      /* Fondo principal oscuro */
+    --ps-card: #232343;    /* Fondo tarjetas oscuro */
+    --ps-text: #ffffff;    /* Texto principal oscuro (blanco) */
+    --ps-text-sec: #a0aab4;/* Texto secundario oscuro (gris azulado) */
+    --ps-accent: #6d8fb7;  /* Acento oscuro (azul gris elegante) */
+
+    /* Map legacy variables to dark palette for full compatibility */
+    --primary: var(--ps-accent);
+    --secondary: var(--ps-text-sec);
+    --accent: var(--ps-accent);
+    --light: var(--ps-bg);
+    --dark: var(--ps-text);
+
+    --dark-bg: var(--ps-bg);
+    --dark-card: var(--ps-card);
+    --dark-text: var(--ps-text);
+    --dark-blue: #1e335c;
+
+    --color-icon: var(--ps-accent);
+}
+
+/* ==================== ESTILOS GLOBALES ==================== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    /* Use system font stack for better performance and consistency */
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--light);
+    color: var(--dark);
+    line-height: 1.6;
+}
+
+.dark-mode {
+    background: var(--dark-bg) !important;
+    color: var(--dark-text) !important;
+}
+
+/* ==================== NAVBAR PERSONALIZADA ==================== */
+.navbar-custom {
+    background: linear-gradient(135deg, #1a1a2e 0%, #274472 100%) !important;
+    padding: 1rem 2rem !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1) !important;
+}
+
+.navbar-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: white !important;
+    transition: transform 0.3s ease;
+}
+
+.navbar-brand:hover {
+    transform: scale(1.05);
+}
+
+/* Logo image in navbar */
+.navbar-logo {
+    height: 42px;
+    width: auto;
+    display: block;
+}
+
+@media (max-width: 576px) {
+    .navbar-logo { height: 36px; }
+}
+
+.navbar-custom .nav-link {
+    color: rgba(255, 255, 255, 0.9) !important;
+    margin: 0 0.5rem;
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    transition: all 0.3s ease;
+}
+
+.navbar-custom .nav-link:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: white !important;
+}
+
+/* Badge del carrito */
+.badge {
+    padding: 0.35em 0.6em;
+    font-size: 0.75rem;
+    font-weight: 700;
+    border-radius: 10px;
+}
+
+/* ==================== BOTONES PERSONALIZADOS ==================== */
+.btn-primary-custom {
+    background: linear-gradient(135deg, #1a1a2e 0%, #274472 100%) !important;
+    color: #fff !important;
+    border: none !important;
+    box-shadow: 0 4px 6px rgba(39, 68, 114, 0.2) !important;
+    font-weight: 600 !important;
+}
+
+.btn-primary-custom:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+    background: linear-gradient(135deg, #5865f2 0%, #21324a 100%);
+}
+
+.btn-primary-custom:active {
+    transform: translateY(0);
+}
+
+.btn-register {
+    background: #21324a !important;
+    color: #fff !important;
+    border: 2px solid #fff !important;
+    font-weight: bold !important;
+}
+
+/* ==================== CARDS PERSONALIZADAS ==================== */
+.card-custom {
+    border-radius: 12px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+    transition: all 0.3s ease;
+    border: none;
+    background: var(--ps-card);
+    overflow: hidden;
+}
+
+.card-custom:hover {
+    transform: translateY(-8px);
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.15);
+}
+
+/* ==================== PRODUCTOS ==================== */
+.products-section {
+    padding: 40px 0;
+}
+
+.product-card {
+    height: 100%;
+    position: relative;
+}
+
+.product-card img {
+    width: 100%;
+    max-height: 200px;
+    object-fit: contain;
+    transition: transform 0.3s ease;
+}
+
+.product-card:hover img {
+    transform: scale(1.05);
+}
+
+.price {
+    font-size: 1.75rem;
+    font-weight: bold;
+    color: var(--primary);
+}
+
+.badge-available {
+    background: var(--success);
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    font-size: 0.875rem;
+}
+
+.badge-unavailable {
+    background: var(--danger);
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    font-size: 0.875rem;
+}
+
+/* ==================== FORMULARIOS ==================== */
+.form-container {
+    width: 100%;
+    max-width: 450px;
+    margin: 70px auto;
+    background: var(--ps-card);
+    padding: 40px;
+    border-radius: 15px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+}
+
+.form-control {
+    border-radius: 8px;
+    border: 2px solid #e0e0e0;
+    padding: 12px 15px;
+    transition: all 0.3s ease;
+    background-color: var(--ps-card);
+    color: var(--ps-text);
+}
+
+.form-control:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 0.2rem rgba(26, 43, 76, 0.15);
+}
+
+.form-label {
+    font-weight: 600;
+    color: var(--dark);
+    margin-bottom: 0.5rem;
+}
+
+/* ==================== PÁGINA DE BIENVENIDA ==================== */
+.welcome-container {
+    min-height: 70vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    padding: 2rem;
+}
+
+.welcome-container h1 {
+    font-size: 3rem;
+    font-weight: bold;
+    margin-bottom: 1rem;
+    color: var(--dark);
+    animation: fadeInDown 1s ease;
+}
+
+.welcome-container p {
+    font-size: 1.25rem;
+    color: var(--secondary);
+    margin-bottom: 2rem;
+    animation: fadeInUp 1s ease;
+}
+
+/* ==================== CARRITO ==================== */
+.cart-icon {
+    position: relative;
+    cursor: pointer;
+}
+
+#cart-count {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    background: var(--danger);
+    color: white;
+    border-radius: 50%;
+    padding: 2px 7px;
+    font-size: 0.75rem;
+    font-weight: bold;
+}
+
+.table-hover tbody tr:hover {
+    background-color: rgba(26, 43, 76, 0.05);
+}
+
+/* ==================== FOOTER ==================== */
+footer {
+    background: linear-gradient(135deg, #1a1a2e 0%, #274472 100%) !important;
+    color: white !important;
+    padding: 3rem 0 !important;
+    margin-top: 5rem !important;
+}
+
+footer a {
+    color: rgba(255, 255, 255, 0.8);
+    text-decoration: none;
+    transition: color 0.3s ease;
+}
+
+footer a:hover {
+    color: white;
+}
+
+/* ==================== ALERTAS ==================== */
+.alert {
+    border-radius: 10px;
+    border: none;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.alert-success {
+    background-color: #d4edda;
+    color: #155724;
+}
+
+.alert-danger {
+    background-color: #f8d7da;
+    color: #721c24;
+}
+
+.alert-warning {
+    background-color: #fff3cd;
+    color: #856404;
+}
+
+.alert-info {
+    background-color: #d1ecf1;
+    color: #0c5460;
+}
+
+/* ==================== ANIMACIONES ==================== */
+@keyframes fadeInDown {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Animación de carga */
+.loading {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: white;
+    animation: spin 0.8s ease-in-out infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ==================== RESPONSIVE ==================== */
+@media (max-width: 768px) {
+    .navbar-brand {
+        font-size: 1.3rem;
+    }
+    
+    .welcome-container h1 {
+        font-size: 2rem;
+    }
+    
+    .welcome-container p {
+        font-size: 1rem;
+    }
+    
+    .form-container {
+        padding: 30px 20px;
+        margin: 30px auto;
+    }
+    
+    .price {
+        font-size: 1.5rem;
+    }
+}
+
+@media (max-width: 576px) {
+    .navbar-custom {
+        padding: 0.5rem 1rem;
+    }
+    
+    .card-custom {
+        margin-bottom: 1rem;
+    }
+}
+
+/* ==================== UTILIDADES ==================== */
+.text-primary-custom {
+    color: var(--primary) !important;
+}
+
+.bg-primary-custom {
+    background-color: var(--primary) !important;
+}
+
+.bg-light-custom {
+    background-color: var(--light) !important;
+}
+
+.shadow-custom {
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.rounded-custom {
+    border-radius: 12px;
+}
+
+/* Espaciado personalizado */
+.py-custom {
+    padding-top: 4rem;
+    padding-bottom: 4rem;
+}
+
+/* ==================== EFECTOS HOVER ==================== */
+.hover-lift {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.hover-lift:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+}
+
+/* ==================== SCROLLBAR PERSONALIZADO ==================== */
+::-webkit-scrollbar {
+    width: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--light);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--secondary);
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--primary);
+}
+
+/* static/css/cart.css - Estilos para el carrito */
+
+.quantity-form {
+    max-width: 140px;
+}
+
+.quantity-btn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    border: 1px solid #dee2e6;
+    background: white;
+    transition: all 0.2s ease;
+}
+
+.quantity-btn:hover:not(:disabled) {
+    background: #f8f9fa;
+    border-color: #1A2B4C;
+}
+
+.quantity-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.quantity-input {
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    width: 70px;
+    text-align: center;
+}
+
+.quantity-input:focus {
+    border-color: #1A2B4C;
+    box-shadow: 0 0 0 0.1rem rgba(26, 43, 76, 0.1);
+}
+
+.remove-btn {
+    transition: all 0.2s ease;
+    border-radius: 4px;
+}
+
+.remove-btn:hover {
+    transform: scale(1.05);
+    background-color: #dc3545;
+    border-color: #dc3545;
+}
+
+.table td {
+    vertical-align: middle;
+    padding: 1rem 0.75rem;
+}
+
+/* Evitar que textos largos salgan del recuadro en tablas, cards o modales */
+.table td, .table th {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.card-body, .modal-body, .card-title, .list-unstyled li {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.cart-summary {
+    background: var(--ps-bg);
+    border-radius: 8px;
+    padding: 1.5rem;
+}
+
+.stock-warning {
+    font-size: 0.875rem;
+    color: #856404;
+}
+
+.stock-danger {
+    font-size: 0.875rem;
+    color: #dc3545;
+}
+
+.empty-cart {
+    padding: 4rem 2rem;
+    text-align: center;
+}
+
+.empty-cart i {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+@media (max-width: 768px) {
+    .quantity-form {
+        max-width: 120px;
+    }
+    
+    .quantity-input {
+        width: 60px;
+    }
+    
+    .table-responsive {
+        font-size: 0.875rem;
+    }
+    
+    .cart-summary {
+        margin-top: 1rem;
+    }
+}
+
+@media (max-width: 576px) {
+    .quantity-form {
+        max-width: 100px;
+    }
+    
+    .quantity-input {
+        width: 50px;
+        font-size: 0.875rem;
+    }
+    
+    .quantity-btn {
+        width: 28px;
+        height: 28px;
+    }
+    
+    .table td, .table th {
+        padding: 0.5rem 0.25rem;
+    }
+}
+
+/* static/css/wallet.css - Estilos para la wallet */
+
+.wallet-header {
+    background: linear-gradient(135deg, #1A2B4C 0%, #3B4A6B 100%);
+    color: white;
+    border-radius: 15px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+}
+
+.wallet-balance {
+    font-size: 3rem;
+    font-weight: bold;
+    margin: 1rem 0;
+}
+
+.wallet-card {
+    border-radius: 12px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+    border: none;
+}
+
+.wallet-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.recarga-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+    gap: 1rem;
+    margin: 1.5rem 0;
+}
+
+.recarga-option {
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    padding: 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: var(--ps-card);
+}
+
+.recarga-option:hover {
+    border-color: #1A2B4C;
+    background: #f8f9fa;
+}
+
+.recarga-option.selected {
+    border-color: #1A2B4C;
+    background: #1A2B4C;
+    color: white;
+}
+
+.recarga-amount {
+    font-size: 1.25rem;
+    font-weight: bold;
+    margin-bottom: 0.25rem;
+}
+
+.recarga-bonus {
+    font-size: 0.875rem;
+    opacity: 0.8;
+}
+
+.custom-amount {
+    margin: 1.5rem 0;
+}
+
+.custom-amount input {
+    border-radius: 8px;
+    border: 2px solid #e0e0e0;
+    padding: 0.75rem;
+    font-size: 1.1rem;
+    text-align: center;
+}
+
+.custom-amount input:focus {
+    border-color: #1A2B4C;
+    box-shadow: 0 0 0 0.2rem rgba(26, 43, 76, 0.15);
+}
+
+.recarga-btn {
+    border-radius: 8px;
+    padding: 1rem 2rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+.historial-transacciones {
+    margin-top: 3rem;
+}
+
+.transaccion-item {
+    border-left: 4px solid #1A2B4C;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    background: var(--ps-bg);
+    border-radius: 0 8px 8px 0;
+}
+
+.transaccion-monto.positivo {
+    color: #28a745;
+    font-weight: bold;
+}
+
+.transaccion-monto.negativo {
+    color: #dc3545;
+    font-weight: bold;
+}
+
+.transaccion-fecha {
+    color: #6c757d;
+    font-size: 0.875rem;
+}
+
+.limites-info {
+    background: #e9ecef;
+    border-radius: 8px;
+    padding: 1rem;
+    margin-top: 1rem;
+}
+
+.limites-info ul {
+    margin-bottom: 0;
+}
+
+@media (max-width: 768px) {
+    .wallet-balance {
+        font-size: 2.5rem;
+    }
+    
+    .recarga-options {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .wallet-header {
+        padding: 1.5rem;
+        text-align: center;
+    }
+}
+
+@media (max-width: 576px) {
+    .wallet-balance {
+        font-size: 2rem;
+    }
+    
+    .recarga-options {
+        grid-template-columns: 1fr;
+    }
+    
+    .recarga-option {
+        padding: 0.75rem;
+    }
+}
+
+.dark-mode .quantity-btn,
+.dark-mode .remove-btn,
+.dark-mode .recarga-btn {
+    background: linear-gradient(135deg, #3b7cff 0%, #1A2B4C 100%) !important;
+    color: #fff !important;
+    box-shadow: 0 0 8px #3b7cff88;
+    border: 1px solid #3b7cff;
+    font-weight: bold;
+    text-shadow: 0 0 6px #fff8;
+}
+
+/* Iconos (ejemplo para FontAwesome) */
+.fa-lock, .fa-shopping-cart, .fa-user-plus, .fa-door-open {
+    color: var(--color-icon) !important;
+    transition: color 0.3s;
+}
+
+body:not(.dark-mode) .navbar-custom i,
+body:not(.dark-mode) .btn i,
+body:not(.dark-mode) .btn-primary-custom i,
+body:not(.dark-mode) .btn-invitado i {
+    color: #fff !important;
+}
+
+body.dark-mode i,
+body.dark-mode .navbar-custom i,
+body.dark-mode .btn i,
+body.dark_mode .btn-primary-custom i,
+body.dark_mode .btn-invitado i,
+body.dark-mode .nav-link i,
+body.dark-mode .card-custom i,
+body.dark_mode .dropdown-menu i {
+    color: #fff !important;
+}
+
+.dark-mode .card-custom {
+    background: var(--dark-blue) !important;
+    color: #fff !important;
+    box-shadow: 0 4px 10px rgba(30, 51, 92, 0.15);
+}
+
+.dark-mode .card-custom i,
+.dark-mode .card-custom .card-title,
+.dark-mode .card-custom .card-text {
+    color: #fff !important;
+}
+
+.dark-mode .btn-register {
+    background: transparent !important;
+    color: #fff !important;
+    border: 2px solid #fff !important;
+    font-weight: bold !important;
+}
+
+/* ==================== PASSWORD TOGGLE STYLES ==================== */
+.password-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-input {
+    width: 100%;
+    padding-right: 48px; /* espacio para el botón */
+}
+
+.password-toggle {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    padding: 6px;
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #6b7280;
+    font-size: 16px;
+    line-height: 1;
+    border-radius: 6px;
+}
+
+.password-toggle:hover,
+.password-toggle:focus {
+    color: #111827;
+    background: rgba(16,24,40,0.04);
+    outline: none;
+}
+
+.password-toggle:focus {
+    box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+}
+
+/* ==================== BOTÓN INVITADO ==================== */
+.btn-invitado {
+    /* Usar mismo degradado que la navbar (azul) */
+     background: linear-gradient(135deg, #1a1a2e 0%, #274472 100%) !important;
+     color: #ffffff !important;
+     border: none !important;
+     box-shadow: 0 6px 12px rgba(26, 43, 76, 0.12) !important;
+}
+.btn-invitado .icon-invitado,
+.btn-invitado .text-invitado {
+    color: #ffffff;
+}
+.btn-invitado:hover {
+    filter: brightness(0.95);
+    transform: translateY(-2px);
+}
+
+/* ============================================================ */
+/* ============= MODO OSCURO (AÑADIR AL FINAL) =============== */
+/* ============================================================ */
+
+/* 1. Fondo General y Textos */
+body.dark-mode {
+    background-color: var(--dark-bg) !important;
+    color: var(--dark-text) !important;
+}
+
+/* Asegurar que todos los textos oscuros se vuelvan claros */
+.dark-mode h1, 
+.dark-mode h2, 
+.dark-mode h3, 
+.dark-mode h4, 
+.dark-mode p, 
+.dark-mode span, 
+.dark-mode .form-label, 
+.dark-mode .price {
+    color: var(--dark-text) !important;
+}
+
+/* 2. ARREGLO DEL "OJITO" DE CONTRASEÑA (CRUCIAL) */
+.dark-mode .password-toggle {
+    color: #a0aec0 !important; /* Gris claro */
+    z-index: 10; /* Asegura que esté encima */
+}
+
+.dark-mode .password-toggle:hover {
+    color: #ffffff !important; /* Blanco al pasar el mouse */
+    background: rgba(255, 255, 255, 0.1); /* Fondo sutil al hacer hover */
+}
+
+/* 3. Contenedores y Tarjetas (Forms, Cards, Wallet) */
+.dark-mode .form-container,
+.dark-mode .card-custom,
+.dark-mode .wallet-card,
+.dark-mode .cart-summary,
+.dark-mode .recarga-option,
+.dark-mode .modal-content {
+    background: linear-gradient(135deg, #1a1a2e 0%, #274472 100%) !important;
+    color: #fff !important;
+    border: 1px solid #274472 !important;
+    box-shadow: 0 4px 20px rgba(39, 68, 114, 0.4) !important;
+}
+
+/* 4. Inputs (Cajas de texto) */
+.dark-mode .form-control, 
+.dark-mode .quantity-input,
+.dark-mode .custom-amount input {
+    background-color: #0b111d !important; /* Más oscuro que la tarjeta */
+    border: 1px solid #2d3748 !important;
+    color: #ffffff !important; /* Texto blanco al escribir */
+}
+
+.dark-mode .form-control:focus {
+    background-color: #0b111d !important;
+    border-color: var(--accent) !important; /* Tu azul acento */
+    box-shadow: 0 0 0 3px rgba(88, 106, 138, 0.25);
+}
+
+/* Placeholder (Texto de ayuda dentro del input) más claro */
+.dark-mode ::placeholder {
+    color: #fff !important;
+    opacity: 1;
+}
+
+/* 5. Tablas (Carrito y Transacciones) */
+.dark-mode .table {
+    color: var(--dark-text) !important;
+}
+.dark-mode .table td, 
+.dark-mode .table th {
+    border-color: rgba(255, 255, 255, 0.1);
+}
+.dark-mode .table-hover tbody tr:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* 6. Navbar y Botones (Conservando tu Azul) */
+/* La navbar ya tiene un background con !important en tu código base,
+   pero aseguramos que los links se vean bien */
+body.dark-mode .navbar-custom {
+    background: linear-gradient(135deg, #1a1a2e 0%, #274472 100%) !important;
+    border-bottom: 1px solid #274472 !important;
+}
+
+
+/* Botones Primarios: Les damos un brillo extra en modo oscuro */
+.dark-mode .btn-primary-custom,
+.dark-mode .btn-invitado {
+    box-shadow: 0 0 15px rgba(39, 68, 114, 0.4); /* Resplandor azul */
+}
+
+/* 7. Wallet Específicos */
+.dark-mode .transaccion-item {
+    background-color: rgba(255, 255, 255, 0.03);
+    border-left-color: var(--accent);
+}
+.dark-mode .limites-info {
+    background-color: rgba(255, 255, 255, 0.05);
+    color: #ced4da;
+}
+.dark-mode .recarga-option:hover {
+    background-color: var(--dark-blue) !important;
+    border-color: var(--accent);
+}
+
+body.dark-mode footer {
+    background: linear-gradient(135deg, #1a1a2e 0%, #274472 100%) !important;
+    color: #fff !important;
+}
+
+body.dark-mode .btn-primary,
+body.dark-mode .btn-login,
+body.dark-mode .btn-register {
+    background: linear-gradient(135deg, #1a1a2e 0%, #274472 100%) !important;
+    color: #fff !important;
+    border: none !important;
+    box-shadow: 0 0 15px rgba(39, 68, 114, 0.4) !important;
+}
+
+body.dark-mode .btn-primary-custom {
+    background: linear-gradient(135deg, #1a1a2e 0%, #274472 100%) !important;
+    color: #fff !important;
+    border: none !important;
+    box-shadow: 0 0 15px rgba(39, 68, 114, 0.4) !important;
+}
+
+body.dark-mode .btn,
+body.dark-mode .btn-primary,
+body.dark-mode .btn-primary-custom,
+body.dark-mode .btn-login,
+body.dark-mode .btn-register,
+body.dark-mode .btn-invitado,
+body.dark-mode .btn-envio-rapido,
+body.dark-mode .btn-compra-segura {
+    background: var(--ps-accent) !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
+    transition: filter 0.2s, box-shadow 0.2s;
+}
+body.dark-mode .btn:hover,
+body.dark-mode .btn-primary:hover,
+body.dark-mode .btn-primary-custom:hover,
+body.dark-mode .btn-login:hover,
+body.dark-mode .btn-register:hover,
+body.dark-mode .btn-invitado:hover,
+body.dark-mode .btn-envio-rapido:hover,
+body.dark-mode .btn-compra-segura:hover {
+    filter: brightness(1.1);
+    box-shadow: 0 4px 16px rgba(0, 31, 63, 0.25) !important;
+}
+
+body.dark-mode .info-envio,
+body.dark-mode .info-seguridad,
+body.dark-mode .card-info,
+body.dark-mode .card-custom.info,
+body.dark-mode .envio-rapido,
+body.dark-mode .seguridad-datos,
+body.dark-mode .card-custom,
+body.dark-mode .card-info {
+    background: #232343 !important;
+    color: #fff !important;
+    border-radius: 12px !important;
+    box-shadow: 0 2px 8px rgba(53, 10, 91, 0) !important;
+}
+
+/* Mensajes de validación en formularios en modo oscuro */
+.dark-mode .form-text,
+.dark-mode .invalid-feedback,
+.dark-mode .valid-feedback {
+    color: #fff !important;
+}
